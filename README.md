@@ -41,7 +41,8 @@ Open:
 | Prometheus  | http://localhost:9090   | —            |
 | Hubble UI   | http://localhost:12000  | —            |
 
-In Grafana, look for the **Hubble** and **Hubble L7 HTTP Metrics by Workload** dashboards.
+In Grafana, look for the **Cilium Gateway / Ingress Activity** dashboard (bundled with this repo,
+tag `gateway`), plus the upstream **Hubble** and **Hubble L7 HTTP Metrics by Workload** dashboards.
 
 Tear down with `make down`.
 
@@ -140,7 +141,8 @@ kind/cluster.yaml                        Kind config (no CNI, no kube-proxy, hos
 cilium/values-base.yaml                  Cilium: kube-proxy replacement, hubble, gateway API
 cilium/values-servicemonitor.yaml        overlay enabling ServiceMonitors after CRDs exist
 monitoring/kube-prometheus-stack-*.yaml  Prometheus/Grafana values (selectors + dashboard sidecar)
-dashboards/fetch-dashboards.sh           Cilium/Hubble Grafana dashboards → ConfigMaps
+dashboards/fetch-dashboards.sh           upstream Cilium/Hubble + local dashboards → ConfigMaps
+dashboards/local/*.json                  custom dashboards (Cilium Gateway / Ingress Activity)
 workload/                                podinfo, gateway + HTTPRoute, L7 policy, traffic generator
 scripts/                                 up / traffic / dashboards / status helpers
 Makefile                                 up · deploy · traffic · dashboards · status · down
@@ -155,4 +157,8 @@ Makefile                                 up · deploy · traffic · dashboards �
   ServiceMonitors exist — `kubectl -n kube-system get servicemonitors`.
 - New metric labels not showing after editing `hubble.metrics`: restart the agents —
   `kubectl -n kube-system rollout restart ds/cilium` (ConfigMap changes don't roll the DaemonSet).
+- Grafana dashboard panels say "Datasource not found" or are empty: the upstream Cilium dashboard
+  files are git symlinks (raw GitHub returns the link path, not JSON) and reference `${DS_PROMETHEUS}`.
+  `fetch-dashboards.sh` fetches the real paths under `install/kubernetes/cilium/files/**/dashboards/`
+  and substitutes the datasource uid — re-run it if you change the datasource.
 - Bump versions if a chart is unavailable: `make up CILIUM_VERSION=1.17.5 KPS_VERSION=72.6.2`.
