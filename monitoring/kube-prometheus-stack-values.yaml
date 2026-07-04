@@ -1,0 +1,25 @@
+# kube-prometheus-stack values.
+#
+# Cilium's ServiceMonitors/PodMonitors live in kube-system with their own labels;
+# the chart's default selectors would ignore them. Setting the *NilUsesHelmValues
+# flags to false makes Prometheus select ServiceMonitors/PodMonitors cluster-wide.
+prometheus:
+  prometheusSpec:
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    # Keep resource use modest for a local Kind cluster.
+    retention: 2h
+
+grafana:
+  adminPassword: admin
+  # The Grafana sidecar imports any ConfigMap labeled grafana_dashboard=1 from any
+  # namespace — that is how the Cilium/Hubble dashboards (dashboards/) get loaded.
+  sidecar:
+    dashboards:
+      enabled: true
+      searchNamespace: ALL
+      label: grafana_dashboard
+
+# Trim components that aren't needed for this demo.
+alertmanager:
+  enabled: false

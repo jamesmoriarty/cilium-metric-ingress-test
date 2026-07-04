@@ -1,0 +1,6 @@
+# Named 00- so `kubectl apply -f workload/` (alphabetical) creates it before any
+# namespaced resource that references it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: demo

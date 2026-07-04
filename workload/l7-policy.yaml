@@ -1,0 +1,22 @@
+# An L7 CiliumNetworkPolicy forces Cilium's Envoy proxy to parse HTTP requests to
+# podinfo. Without L7 rules Hubble only sees L3/L4 flows; with them it emits
+# hubble_http_requests_total / hubble_http_request_duration_seconds. The rules below
+# allow all HTTP methods/paths (so nothing is actually blocked) while still enabling
+# L7 visibility.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: podinfo-l7-visibility
+  namespace: demo
+spec:
+  endpointSelector:
+    matchLabels:
+      app: podinfo
+  ingress:
+    - toPorts:
+        - ports:
+            - port: "9898"
+              protocol: TCP
+          rules:
+            http:
+              - method: ".*"

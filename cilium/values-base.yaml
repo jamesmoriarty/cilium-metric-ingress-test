@@ -1,0 +1,63 @@
+# Cilium install values (phase 1: serviceMonitors OFF — the Prometheus Operator
+# CRDs don't exist yet at this point; they are enabled later via values-servicemonitor.yaml).
+#
+# k8sServiceHost / k8sServicePort are injected by scripts/up.sh because kube-proxy is
+# disabled and Cilium needs to reach the API server directly.
+
+kubeProxyReplacement: true
+
+# Cilium Gateway API (the modern, non-frozen successor to Ingress). Requires the
+# Gateway API CRDs installed before Cilium — scripts/up.sh applies them first.
+# hostNetwork mode exposes each Gateway listener directly on the node's host network,
+# so a listener on :8080 is reachable via Kind's extraPortMappings (host :8080 -> node :8080).
+# In hostNetwork mode the chart ignores externalTrafficPolicy, which sidesteps the
+# k8s 1.35 Service-validation issue that affects the Ingress path.
+gatewayAPI:
+  enabled: true
+  hostNetwork:
+    enabled: true
+
+# Hubble + metrics. httpV2 emits hubble_http_* series once Envoy parses L7 traffic
+# (see workload/l7-policy.yaml). enableOpenMetrics lets Prometheus scrape exemplars.
+hubble:
+  enabled: true
+  relay:
+    enabled: true
+  ui:
+    enabled: true
+  metrics:
+    enableOpenMetrics: true
+    # Two ways to spot gateway/ingress traffic in the metrics:
+    #
+    # 1. flow/drop/tcp/icmp use sourceContext/destinationContext, which emit a single
+    #    `source`/`destination` label. The fallback chain `workload-name|reserved-identity`
+    #    yields the workload name, or `reserved:ingress` when the peer is the Cilium
+    #    ingress/gateway Envoy. So gateway traffic shows source="reserved:ingress".
+    #    (Ingress and Gateway API share this identity — it means "entered via Cilium L7".)
+    #
+    # 2. httpV2 only honours labelsContext (discrete labels; it ignores sourceContext and
+    #    has no reserved-identity field). There, gateway traffic is identifiable because
+    #    source_workload / source_namespace are empty (the L7 proxy has no workload),
+    #    whereas in-cluster callers report their workload.
+    enabled:
+      - dns
+      - drop:sourceContext=workload-name|reserved-identity;destinationContext=workload-name|reserved-identity
+      - tcp:sourceContext=workload-name|reserved-identity;destinationContext=workload-name|reserved-identity
+      - flow:sourceContext=workload-name|reserved-identity;destinationContext=workload-name|reserved-identity
+      - port-distribution
+      - icmp:sourceContext=workload-name|reserved-identity;destinationContext=workload-name|reserved-identity
+      # For a literal source="reserved:ingress" label on HTTP, swap this for the legacy v1 metric
+      # (deprecated; drops the status label and the workload dashboard) — see README:
+      #   - http:sourceContext=workload-name|reserved-identity;destinationContext=workload-name|reserved-identity
+      - httpV2:exemplars=true;labelsContext=source_namespace,source_workload,source_pod,destination_namespace,destination_workload
+
+# Expose Cilium agent metrics.
+prometheus:
+  enabled: true
+
+operator:
+  # Single-node Kind cluster: one operator replica (the default 2 have pod
+  # anti-affinity and the second would stay Pending forever, hanging `helm --wait`).
+  replicas: 1
+  prometheus:
+    enabled: true

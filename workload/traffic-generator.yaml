@@ -1,0 +1,43 @@
+# In-cluster traffic generator: continuously curls podinfo through its ClusterIP
+# Service so Hubble L7 metrics keep flowing even when no host-side traffic is running.
+# Hits a mix of endpoints to make the dashboards more interesting.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: traffic-generator
+  namespace: demo
+  labels:
+    app: traffic-generator
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: traffic-generator
+  template:
+    metadata:
+      labels:
+        app: traffic-generator
+    spec:
+      containers:
+        - name: curl
+          image: curlimages/curl:8.11.0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -eu
+              base="http://podinfo.demo.svc.cluster.local:9898"
+              paths="/ /healthz /version /headers /status/200 /status/404 /delay/1"
+              while true; do
+                for p in $paths; do
+                  curl -s -o /dev/null "$base$p" || true
+                done
+                sleep 1
+              done
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              cpu: 50m
+              memory: 32Mi

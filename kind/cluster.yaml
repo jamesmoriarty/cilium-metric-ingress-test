@@ -1,0 +1,15 @@
+# Kind cluster tuned for Cilium:
+#   - default CNI disabled so Cilium can provide networking
+#   - kube-proxy disabled so Cilium's kube-proxy replacement takes over
+#   - host port 8080 mapped to the Cilium Gateway host-network listener (:8080)
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+networking:
+  disableDefaultCNI: true
+  kubeProxyMode: none
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - containerPort: 8080   # Cilium Gateway host-network listener (see workload/gateway.yaml)
+        hostPort: 8080        # reach it from the host: curl http://localhost:8080/
+        protocol: TCP

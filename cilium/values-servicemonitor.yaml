@@ -1,0 +1,13 @@
+# Cilium overlay (phase 2): create ServiceMonitors now that the Prometheus Operator
+# CRDs exist (installed by kube-prometheus-stack). Applied via `helm upgrade --reuse-values`.
+hubble:
+  metrics:
+    serviceMonitor:
+      enabled: true
+prometheus:
+  serviceMonitor:
+    enabled: true
+operator:
+  prometheus:
+    serviceMonitor:
+      enabled: true
