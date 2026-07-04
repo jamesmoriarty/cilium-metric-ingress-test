@@ -10,6 +10,33 @@ A self-contained, runnable local example that wires together the full Cilium obs
 
 Everything runs locally in Docker via [Kind](https://kind.sigs.k8s.io/). No cloud resources.
 
+## TL;DR — spotting ingress/gateway traffic in the metrics
+
+Traffic that enters through Cilium's L7 proxy (Ingress **or** Gateway API — they share one identity)
+carries the reserved identity **`reserved:ingress`**, which has **no workload and no namespace**. So in
+the Hubble HTTP metrics, **gateway-originated requests are the ones with an empty source**:
+
+```promql
+# requests that arrived via the gateway/ingress:
+sum(rate(hubble_http_requests_total{source_workload="", reporter="server"}[5m]))
+# vs. in-cluster callers, which report their own workload:
+sum(rate(hubble_http_requests_total{source_workload!="", reporter="server"}[5m]))
+```
+
+Two labels do the work:
+
+- **`source_workload=""` / `source_namespace=""`** — the L7 proxy is not a pod, so it has no workload.
+  (With the `flow`/`tcp`/`drop`/`icmp` metrics you instead get the literal `source="reserved:ingress"`,
+  because those use `sourceContext`; `httpV2` only supports `labelsContext`, which has no
+  reserved-identity field — hence the empty-source trick for HTTP. See
+  [Identifying gateway/ingress traffic](#identifying-gatewayingress-traffic-in-the-metrics).)
+- **`reporter`** — *which* Envoy proxied the request, decided by where the L7 redirect is:
+  an **ingress** L7 `CiliumNetworkPolicy` on the backend (this repo's `workload/l7-policy.yaml`) makes
+  every inbound request show up as **`reporter="server"`**; the Gateway's own Envoy adds a
+  **`reporter="client"`** view for gateway traffic. Deployments that apply L7 visibility on the
+  **egress/client** side (the common tutorial pattern) and have no ingress policy only ever see
+  `reporter="client"`. It's a datapath choice, not a metrics-config one.
+
 ## Prerequisites
 
 `docker`, `kind`, `kubectl`, and `helm`. On macOS:
